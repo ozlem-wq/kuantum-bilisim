@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <title>CNN’den QCNN’ye</title>
+  <style>
+    :root {
+      --ink: #1a2421;
+      --muted: #5c6b66;
+      --line: #d5e0dc;
+      --paper: #f7faf9;
+      --card: #ffffff;
+      --blue: #2e79b5;
+      --orange: #c06028;
+      --green: #1f8a65;
+      --yellow: #c9a227;
+      --purple: #7b64b8;
+      --red: #c04848;
+      --cyan: #2a9a8a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Calibri, sans-serif;
+      background: var(--paper);
+      color: var(--ink);
+    }
+    main {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 28px 24px 48px;
+    }
+    h1 { font-family: Georgia, Cambria, serif; font-size: 32px; margin: 0 0 8px; }
+    h2 { font-family: Georgia, Cambria, serif; font-size: 22px; margin: 18px 0 8px; }
+    p { line-height: 1.45; }
+    .lead, .math { color: var(--muted); }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    button {
+      border: 1px solid var(--line);
+      background: white;
+      color: var(--ink);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font: inherit;
+      cursor: pointer;
+    }
+    button.primary { background: #0e2f2c; color: white; border-color: #0e2f2c; }
+    button:disabled { opacity: 0.4; cursor: default; }
+    .stage {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px;
+      margin-top: 16px;
+    }
+    svg { width: 100%; height: auto; display: block; }
+    .legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 14px; }
+    .legend span { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
+    .swatch { width: 12px; height: 12px; display: inline-block; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>CNN’den QCNN’ye, aynı hesap</h1>
+    <p class="lead">Sayılar makaleden değil. Şekil 1’deki kayan filtre ile Şekil 2’deki tekrarlayan U’yu aynı örnek üzerinde görmek için.</p>
+    <div class="row">
+      <button class="primary" id="play">Duraklat</button>
+      <button id="back">Geri</button>
+      <button id="next">İleri</button>
+      <span id="count" class="lead"></span>
+    </div>
+    <h2 id="title"></h2>
+    <div class="stage"><svg id="board" viewBox="0 0 760 250"></svg></div>
+    <p id="caption"></p>
+    <p class="math" id="math"></p>
+    <div class="legend">
+      <span><i class="swatch" style="background:#2e79b5"></i> Mavi, kayan pencere</span>
+      <span><i class="swatch" style="background:#c06028"></i> Turuncu, filtre</span>
+      <span><i class="swatch" style="background:#1f8a65"></i> Yeşil, feature map</span>
+      <span><i class="swatch" style="background:#c9a227"></i> Sarı, pooling</span>
+      <span><i class="swatch" style="background:#7b64b8"></i> Mor, aynı U</span>
+      <span><i class="swatch" style="background:#c04848"></i> Kırmızı, düşen kübit</span>
+    </div>
+    <p class="lead">Convolution kayar ve çarpar. Feature map o çarpımların tablosudur. Pooling komşuları tek sayıda eritir. QCNN’de eritme, kübit düşürmektir.</p>
+  </main>
+  <script>
+    const IMAGE = [[1,3,2,0],[0,1,4,1],[2,0,1,3],[1,2,0,1]];
+    const FILTER = [[1,0],[1,0]];
+    const MAP = [[1,4,6],[2,1,5],[3,2,1]];
+    const FRAMES = [
+      { title: "Resim bir sayı tablosudur", caption: "Her kare bir pikselin parlaklığı. Ağ tabloya birden bakmaz. Küçük bir pencere koyar.", math: "Dört çarpı dört resim. Sayılar öğretmek için seçildi.", phase: "cnn", window: null, filled: 0, qcnn: "idle" },
+      { title: "Convolution, ilk durak", caption: "İki çarpı iki filtre örtüşür. Piksel ağırlıkla çarpılır, dört çarpım toplanır. Sonuç yeni tablonun bir karesidir.", math: "1·1 + 3·0 + 0·1 + 1·0 = 1", phase: "cnn", window: [0,0], filled: 1, qcnn: "idle" },
+      { title: "Aynı filtre bir piksel kayar", caption: "Ağırlıklar değişmez. Yalnız baktığı yer değişir. Kenar resmin neresindeyse aynı hesap onu görür.", math: "3·1 + 2·0 + 1·1 + 4·0 = 4", phase: "cnn", window: [0,1], filled: 2, qcnn: "idle" },
+      { title: "Bir kayış daha", caption: "Üst sıra bitti sayılır. Alt satırlar da aynı kaydırmayla dolar.", math: "2·1 + 0·0 + 4·1 + 1·0 = 6", phase: "cnn", window: [0,2], filled: 3, qcnn: "idle" },
+      { title: "Feature map", caption: "Dokuz durağın sayısı yan yana yazılınca yeni tablo çıkar. Adı feature map. Her filtre bir harita üretir.", math: "Üç çarpı üç harita. Bir filtre, dokuz cevap.", phase: "cnn", window: null, filled: 9, qcnn: "idle" },
+      { title: "Pooling küçültür", caption: "Ağırlık yok. Komşu karelerin en büyüğü kalır. Dört sayı tek sayı olur, sonraki katman daha geniş bir bölgeyi daha az sayıyla görür.", math: "max(1, 4, 2, 1) = 4", phase: "pool", window: null, filled: 9, qcnn: "idle" },
+      { title: "Aynı dört sayı kübite yazılır", caption: "İlk pencerenin dört pikseli dört kübite gider. Sayı π ile çarpılır ve RY açısı olur. Resim kuantum kalmaz. Sayı, dönüşe çevrilir.", math: "Pencere: 1, 3, 0, 1 → RY(π·1), RY(π·3), RY(π·0), RY(π·1)", phase: "qcnn", window: [0,0], filled: 1, qcnn: "encode" },
+      { title: "Aynı U, komşu kübitlerde", caption: "Mor U, CNN’deki filtrenin karşılığıdır. Aynı U iki çifte birden uygulanır. Filtrenin her pencerede aynı ağırlığı taşıması budur.", math: "U, q0–q1 ve q2–q3 üzerinde. Parametreler ortaktır.", phase: "qcnn", window: [0,0], filled: 1, qcnn: "unitary" },
+      { title: "Pooling burada ölçmektir", caption: "CNN en büyük sayıyı seçer. QCNN bazı kübitleri ölçer. Ölçülen kübit devreden düşer. Boyut bu düşmeyle küçülür.", math: "q1 ve q3 ölçülür, devreden çıkar. q0 ve q2 özellik olarak kalır.", phase: "qcnn", window: [0,0], filled: 1, qcnn: "drop" }
+    ];
+
+    let frame = 0;
+    let playing = true;
+    let timer = null;
+
+    const cell = 34;
+    const gap = 4;
+    function rect(x, y, fill, stroke, opacity) {
+      return `<rect x="${x}" y="${y}" width="${cell}" height="${cell}" rx="4" fill="${fill}" fill-opacity="${opacity}" stroke="${stroke}" />`;
+    }
+    function label(x, y, text, color) {
+      return `<text x="${x + cell / 2}" y="${y + 22}" text-anchor="middle" fill="${color}" font-size="14">${text}</text>`;
+    }
+    function inWindow(frame, r, c) {
+      if (!frame.window) return false;
+      const [wr, wc] = frame.window;
+      return r >= wr && r < wr + 2 && c >= wc && c < wc + 2;
+    }
+
+    function draw(f) {
+      let svg = `<text x="8" y="18" fill="#5c6b66" font-size="12">Resim</text>`;
+      IMAGE.forEach((row, r) => row.forEach((value, c) => {
+        const hot = inWindow(f, r, c);
+        const x = 8 + c * (cell + gap);
+        const y = 28 + r * (cell + gap);
+        svg += rect(x, y, hot ? "#2e79b5" : "#e7f2f0", hot ? "#2e79b5" : "#d5e0dc", hot ? 0.45 : 1);
+        svg += label(x, y, value, "#1a2421");
+      }));
+      svg += `<text x="180" y="18" fill="#5c6b66" font-size="12">Filtre</text>`;
+      FILTER.forEach((row, r) => row.forEach((value, c) => {
+        const x = 180 + c * (cell + gap);
+        const y = 28 + r * (cell + gap);
+        svg += rect(x, y, "#c06028", "#c06028", f.phase === "qcnn" ? 0.2 : 0.4);
+        svg += label(x, y, value, "#1a2421");
+      }));
+      svg += `<text x="280" y="18" fill="#5c6b66" font-size="12">Feature map</text>`;
+      MAP.forEach((row, r) => row.forEach((value, c) => {
+        const index = r * 3 + c;
+        const shown = index < f.filled;
+        const pooled = f.phase === "pool" && r < 2 && c < 2;
+        const x = 280 + c * (cell + gap);
+        const y = 28 + r * (cell + gap);
+        const color = pooled ? "#c9a227" : shown ? "#1f8a65" : "#f4f7f6";
+        svg += rect(x, y, color, pooled || shown ? color : "#d5e0dc", pooled || shown ? 0.45 : 1);
+        svg += label(x, y, shown ? value : "", "#1a2421");
+      }));
+      if (f.phase === "pool") svg += `<text x="410" y="52" fill="#c9a227" font-size="16">→ 4</text>`;
+
+      svg += `<text x="470" y="18" fill="#5c6b66" font-size="12">QCNN</text>`;
+      const labels = ["1", "3", "0", "1"];
+      const drop = f.qcnn === "drop";
+      const showU = f.qcnn === "unitary" || drop;
+      const active = f.phase === "qcnn" ? 1 : 0.35;
+      for (let i = 0; i < 4; i++) {
+        const y = 48 + i * 42;
+        const faded = drop && (i === 1 || i === 3);
+        const kept = drop && (i === 0 || i === 2);
+        const color = faded ? "#c04848" : kept ? "#1f8a65" : "#2a9a8a";
+        svg += `<g opacity="${active}">`;
+        svg += `<text x="470" y="${y + 4}" fill="${color}" font-size="12">q${i}</text>`;
+        svg += `<line x1="498" y1="${y}" x2="740" y2="${y}" stroke="${color}" stroke-width="2" />`;
+        if (f.qcnn !== "idle") {
+          svg += `<rect x="512" y="${y - 14}" width="54" height="28" rx="4" fill="${faded ? "#c04848" : "#2a9a8a"}" fill-opacity="${faded ? 0.25 : 0.35}" stroke="${color}" />`;
+          svg += `<text x="539" y="${y + 4}" text-anchor="middle" fill="#1a2421" font-size="12">${labels[i]}</text>`;
+        }
+        if (drop && (i === 1 || i === 3)) {
+          svg += `<circle cx="700" cy="${y}" r="11" fill="#c04848" fill-opacity="0.35" stroke="#c04848" />`;
+          svg += `<text x="700" y="${y + 4}" text-anchor="middle" fill="#1a2421" font-size="11">Z</text>`;
+        }
+        svg += `</g>`;
+      }
+      if (showU) {
+        svg += `<g opacity="${active}">`;
+        svg += `<rect x="590" y="28" width="36" height="48" rx="4" fill="#7b64b8" />`;
+        svg += `<text x="608" y="56" text-anchor="middle" fill="white" font-size="14">U</text>`;
+        svg += `<rect x="590" y="112" width="36" height="48" rx="4" fill="#7b64b8" />`;
+        svg += `<text x="608" y="140" text-anchor="middle" fill="white" font-size="14">U</text>`;
+        svg += `</g>`;
+      }
+      document.getElementById("board").innerHTML = svg;
+      document.getElementById("title").textContent = f.title;
+      document.getElementById("caption").textContent = f.caption;
+      document.getElementById("math").textContent = f.math;
+      document.getElementById("count").textContent = (frame + 1) + " / " + FRAMES.length;
+      document.getElementById("back").disabled = frame === 0;
+      document.getElementById("next").disabled = frame === FRAMES.length - 1;
+      const play = document.getElementById("play");
+      play.textContent = playing ? "Duraklat" : (frame === FRAMES.length - 1 ? "Baştan oynat" : "Oynat");
+    }
+
+    function schedule() {
+      clearTimeout(timer);
+      if (!playing) return;
+      if (frame >= FRAMES.length - 1) { playing = false; draw(FRAMES[frame]); return; }
+      timer = setTimeout(() => { frame += 1; draw(FRAMES[frame]); schedule(); }, 2200);
+    }
+
+    document.getElementById("play").onclick = () => {
+      if (frame >= FRAMES.length - 1) frame = 0;
+      playing = !playing;
+      draw(FRAMES[frame]);
+      schedule();
+    };
+    document.getElementById("back").onclick = () => { playing = false; frame = Math.max(0, frame - 1); draw(FRAMES[frame]); };
+    document.getElementById("next").onclick = () => { playing = false; frame = Math.min(FRAMES.length - 1, frame + 1); draw(FRAMES[frame]); };
+
+    draw(FRAMES[0]);
+    schedule();
+  </script>
+</body>
+</html>

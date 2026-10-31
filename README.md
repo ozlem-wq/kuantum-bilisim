@@ -23,6 +23,7 @@ kuantum-bilisim/
 | Tarih | Tür | Başlık | Konum |
 |---|---|---|---|
 | Ekim 2026 | Araştırma ödevi | Kuantum Bilişimin Temelleri: Klasik ve Kuantum Bilgi, Karmaşıklık Kuramları, Kopyalanamama Teoremi ve Dekoherans Modelleri | [`dersler/kuantum-bilisimi/odevler/2026-guz-arastirma-odevi/`](dersler/kuantum-bilisimi/odevler/2026-guz-arastirma-odevi/) |
+| Ekim 2026 | Sunum | QuFeX (Jain ve Kalev, QST 2026): CNN–QCNN animasyonu ve açık erişim makale PDF’i | [`dersler/kuantum-bilisimi/qufex-sunum/`](dersler/kuantum-bilisimi/qufex-sunum/) |
 | Ekim 2026 | Kaynakça | Yukarıdaki ödevin DOI doğrulamalı 79 kaynaklık IEEE kaynakçası | [`kaynaklar/kaynakca_arastirma_odevi_2026.md`](kaynaklar/kaynakca_arastirma_odevi_2026.md) |
 
 ## Adlandırma kuralları
