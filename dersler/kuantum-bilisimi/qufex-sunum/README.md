@@ -6,6 +6,9 @@ Kuantum Bilişimi (Güz 2026) sunumu için iki dosya.
 
 `cnn-qcnn-animasyon.html` — klasik CNN penceresinin QCNN devresine nasıl karşılık geldiğini anlatan kısa animasyon. Kendi hazırladığım öğretim sayfasıdır; makaledeki şekillerin kopyası değildir. Sayılar anlatım örneğidir.
 
+
+`qufex-karistirma.html` — Jain ve Kalev makalesindeki QuFeX katmanının animasyonu. Tiny, tek filtre hali: kodlayıcının bıraktığı sekiz özellik haritası ikişerli gruplara ayrılır, sekiz sayı sekiz kübite yazılır, RY kodlama, U1, CZ, U2 ve Z beklentisi sırasıyla gösterilir. İki filtreli 4(2) hali sonda, karıştırmasız durur. Sayılar öğretim örneğidir.
+
 GitHub dosyayı kaynak kod olarak gösterir. Animasyonu görmek için dosyayı indirip tarayıcıda aç.
 
 ## Makale

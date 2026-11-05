@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <title>QuFeX özellik karıştırma</title>
+  <style>
+    :root {
+      --ink: #1b1f1d;
+      --muted: #5d675f;
+      --line: #d7e0da;
+      --bg: #f4f6f5;
+      --card: #fff;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Segoe UI", Calibri, sans-serif; background: var(--bg); color: var(--ink); }
+    main { max-width: 1100px; margin: 0 auto; padding: 26px 18px 48px; }
+    h1 { font-family: Georgia, Cambria, serif; font-size: 30px; margin: 0 0 8px; }
+    .lead { color: var(--muted); line-height: 1.45; margin: 0 0 14px; max-width: 860px; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    button { border: 1px solid var(--line); background: white; border-radius: 8px; padding: 8px 14px; font: inherit; cursor: pointer; }
+    button.primary { background: #10241f; color: white; border-color: #10241f; }
+    button:disabled { opacity: .4; cursor: default; }
+    .rail { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 14px; }
+    .rail span { font-size: 12px; padding: 4px 8px; border-radius: 999px; background: #e7eeea; color: #3d4a44; }
+    .rail span.on { background: #10241f; color: white; }
+    h2 { font-family: Georgia, Cambria, serif; font-size: 24px; margin: 12px 0 0; }
+    .stage {
+      margin-top: 12px; background: var(--card); border: 1px solid var(--line);
+      border-radius: 14px; min-height: 430px; padding: 16px;
+    }
+    .maps { display: flex; gap: 10px; flex-wrap: wrap; }
+    .map { width: 108px; }
+    .map b { display: block; font-size: 12px; margin-bottom: 4px; }
+    .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+    .n {
+      height: 36px; display: grid; place-items: center; border-radius: 6px;
+      color: white; font-weight: 800; font-size: 16px;
+    }
+    .group {
+      border: 2px dashed #b7c4bc; border-radius: 12px; padding: 8px; min-width: 240px;
+    }
+    .group em { font-style: normal; font-size: 13px; color: var(--muted); }
+    .wires { display: flex; flex-direction: column; gap: 6px; }
+    .wire { display: grid; grid-template-columns: 42px 34px 1fr; gap: 8px; align-items: center; }
+    .q { width: 42px; height: 32px; border-radius: 16px; background: #17352f; color: white; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+    .val { font-weight: 800; color: #0e8f96; text-align: center; }
+    .ops { display: flex; gap: 6px; align-items: center; }
+    .op {
+      min-width: 72px; height: 32px; border-radius: 8px; color: white;
+      display: grid; place-items: center; font-size: 12px; font-weight: 700; opacity: .25;
+    }
+    .op.on { opacity: 1; }
+    .op small { font-size: 10px; font-weight: 600; }
+    .ry { background: #0e8f96; }
+    .u1 { background: #2f6fed; }
+    .cz { background: #6d5bd0; }
+    .u2 { background: #1f8a65; }
+    .meter { width: 28px; height: 28px; border-radius: 50%; border: 3px solid #ecd8cc; }
+    .meter.on { border-color: #e07a2f; background: #fff4ec; }
+    .outrow { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .chip { background: #e5f6ef; color: #1f8a65; border-radius: 8px; padding: 8px 10px; font-weight: 800; }
+    .cap { font-size: 18px; line-height: 1.5; margin: 14px 0 0; }
+    .cols { display: flex; gap: 16px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>QuFeX, özellik haritalarını karıştırıp kullanır</h1>
+    <p class="lead">Makaledeki tiny, tek filtre hali. Kodlayıcı 8 özellik haritası bırakır. Her harita 2×2’dir. Karıştırma, bu haritaların ikişerli gruplanmasıdır. Bir grup sekiz sayı eder ve sekiz kübitlik devreye girer. Sayılar öğretim örneğidir.</p>
+    <div class="row">
+      <button class="primary" id="play">Duraklat</button>
+      <button id="back">Geri</button>
+      <button id="next">İleri</button>
+      <span class="lead" id="count"></span>
+    </div>
+    <div class="rail" id="rail"></div>
+    <h2 id="title"></h2>
+    <div class="stage" id="stage"></div>
+    <p class="cap" id="cap"></p>
+  </main>
+  <script>
+    const colors = ["#e07a2f","#f0a36a","#1f8a65","#7dcaa8","#2f6fed","#8eb0f5","#6d5bd0","#b3a6ef"];
+    const maps = [
+      [[1,0],[0,1]], [[0,1],[1,0]],
+      [[1,1],[0,0]], [[0,0],[1,1]],
+      [[1,0],[1,0]], [[0,1],[0,1]],
+      [[1,1],[1,0]], [[0,0],[0,1]]
+    ];
+    const railNames = ["8 harita", "Karıştır", "Bir grup", "Kübite yaz", "RY", "U1", "CZ", "U2", "CZ", "⟨Z⟩", "Dört grup", "İkinci filtre"];
+
+    const stage = document.getElementById("stage");
+    const rail = document.getElementById("rail");
+    railNames.forEach((name) => {
+      const s = document.createElement("span");
+      s.textContent = name;
+      rail.appendChild(s);
+    });
+
+    function mapCard(i) {
+      const cells = maps[i].flat().map((v) => '<div class="n" style="background:' + colors[i] + '">' + v + "</div>").join("");
+      return '<div class="map"><b style="color:' + colors[i] + '">Harita ' + (i + 1) + '</b><div class="g2">' + cells + "</div></div>";
+    }
+    function allMaps() {
+      return '<div class="maps">' + maps.map((_, i) => mapCard(i)).join("") + "</div>";
+    }
+    function groups() {
+      let html = '<div class="maps">';
+      for (let g = 0; g < 4; g++) {
+        html += '<div class="group"><em>Grup ' + (g + 1) + " · iki harita</em><div class=\"maps\">" +
+          mapCard(g * 2) + mapCard(g * 2 + 1) + "</div></div>";
+      }
+      html += "</div>";
+      return html;
+    }
+    function circuit(flags) {
+      const vals = [1,0,0,1, 0,1,1,0];
+      let html = '<div class="wires">';
+      for (let i = 0; i < 8; i++) {
+        const src = i < 4 ? "A" : "B";
+        html += '<div class="wire"><div class="q">q' + i + '</div><div class="val">' +
+          (flags.nums ? vals[i] : "·") + '</div><div class="ops">' +
+          '<div class="op ry' + (flags.ry ? " on" : "") + '">RY</div>' +
+          '<div class="op u1' + (flags.u1 ? " on" : "") + '">U1 <small>RX RZ</small></div>' +
+          '<div class="op cz' + (flags.cz1 ? " on" : "") + '">CZ</div>' +
+          '<div class="op u2' + (flags.u2 ? " on" : "") + '">U2 <small>RX RY</small></div>' +
+          '<div class="op cz' + (flags.cz2 ? " on" : "") + '">CZ</div>' +
+          '<div class="meter' + (flags.z ? " on" : "") + '"></div>' +
+          "</div></div>";
+      }
+      html += "</div>";
+      if (flags.z) {
+        html += '<div class="outrow">' + vals.map((_, i) => '<div class="chip">⟨Z⟩' + i + "</div>").join("") + "</div>";
+      }
+      return html;
+    }
+
+    const steps = [
+      {
+        title: "Kodlayıcı sekiz harita bırakır",
+        html: allMaps(),
+        cap: "Tiny Qu-Net 8(1) burada başlar. Klasik kodlayıcı işini bitirmiştir. Ortada sekiz özellik haritası vardır. Her biri 2×2, yani dört sayıdır. QuFeX henüz çalışmamıştır. Haritalar hâlâ klasiktir."
+      },
+      {
+        title: "Özellik karıştırma",
+        html: groups(),
+        cap: "Karıştırma, kuantum kapıdan önce olur. Sekiz harita ikişerli dört gruba ayrılır. Her grupta iki harita vardır. Makale bunu özellik haritalarını karıştırmak diye yazar. Amaç, filtrenin yalnız bitişik tek bir kareye kilitlenmemesidir. Farklı haritalardaki özellik aynı devreye girebilsin."
+      },
+      {
+        title: "Bir grup sekiz sayıdır",
+        html: '<div class="cols"><div class="group"><em>Grup 1</em><div class="maps">' + mapCard(0) + mapCard(1) + '</div></div><div style="font-size:42px;align-self:center">→</div><div><div class="outrow">' + [1,0,0,1,0,1,1,0].map((v) => '<div class="chip" style="background:#17352f;color:white">' + v + "</div>").join("") + "</div><p>Sekiz sayı, sekiz kübit.</p></div></div>",
+        cap: "Bir grubu açıyorum. İki haritanın dörder sayısı var. İki kere dört, sekiz. Bu sekiz sayı, sekiz kübitlik QuFeX devresine girecek olan karışmış veridir. Hücrelerin hangi sırayla dizildiği makalede satır satır yazılmaz. Gösterim için önce birinci harita, sonra ikinci harita diziliyor."
+      },
+      {
+        title: "Sayılar kübitlere yazılır",
+        html: circuit({ nums: true }),
+        cap: "Her sayı bir kübitin girdisidir. q0’dan q3’e birinci harita, q4’ten q7’ye ikinci harita. Devre henüz kapı çevirmiyor. Karışmış klasik veri, sekiz çizginin başında duruyor."
+      },
+      {
+        title: "Sayı, RY açısı olur",
+        html: circuit({ nums: true, ry: true }),
+        cap: "Birinci filtrenin kodlaması açı kodlamadır. Sayı π ile çarpılır ve RY kapısının açısı olur. 1, RY(π) demektir. 0, RY(0) demektir. Klasik sayı bu dönüşle kuantum duruma girer. Sekiz kübit için de kural aynıdır."
+      },
+      {
+        title: "U1, aynı açıyla tekrar eder",
+        html: circuit({ nums: true, ry: true, u1: true }),
+        cap: "İlk eğitilen blok U1. İçi iki kapıdır. RX(θ1) kübiti X ekseninde çevirir. RZ(θ2) Z ekseninde çevirir. Blok komşu çiftlerde tekrar eder. Üst çift de alt çift de aynı θ1 ve θ2’yi kullanır. Bu, klasik filtrenin her pencerede aynı ağırlığı kullanmasıdır."
+      },
+      {
+        title: "Birinci CZ, kimse düşmez",
+        html: circuit({ nums: true, ry: true, u1: true, cz1: true }),
+        cap: "Havuzlama kapısı V, bu makalede CZ’dir. Kontrol-Z. Komşu kübitleri birbirine bağlar. Açısı yoktur, eğitim onu değiştirmez. QCNN’de ölçülen çizgi burada kesilirdi. QuFeX’te sekiz çizgi de durur. Bilgi atılmaz."
+      },
+      {
+        title: "U2, kalan iki açı",
+        html: circuit({ nums: true, ry: true, u1: true, cz1: true, u2: true }),
+        cap: "İkinci eğitilen blok U2. Kalan iki kapı RX(θ3) ve RY(θ4). RY, kübiti Y ekseninde çevirir. Bir filtrenin bütün eğitileni bu dört açıdır. Sekiz kübit olsa da açı dört kalır. Aynı filtrenin öbür grupları da bu dört açıyı paylaşır."
+      },
+      {
+        title: "İkinci CZ, çizgiler duruyor",
+        html: circuit({ nums: true, ry: true, u1: true, cz1: true, u2: true, cz2: true }),
+        cap: "Şekilde ikinci bir havuzlama daha vardır. O da CZ’dir. Yine kübit düşmez. Devre sığ kalır. Boyut, kübit atarak değil, haritanın kendi akışında küçülür."
+      },
+      {
+        title: "Sekiz Z beklentisi çıkar",
+        html: circuit({ nums: true, ry: true, u1: true, cz1: true, u2: true, cz2: true, z: true }),
+        cap: "Her kübit ölçülür. Okunan şey Pauli-Z beklentisidir. Sonuç eksi bir ile bir arasında bir sayıdır. Sekiz beklenti, bu grubun çıkışıdır. Çıkış özellik haritasının parçası olur. Ayrı bir harita olarak da kullanılabilir. Alttaki ⟨Z⟩ yazıları örnektir. Makale bu grup için sekiz tane sayı basmaz."
+      },
+      {
+        title: "Dört grup, aynı dört açı",
+        html: '<div class="maps">' + [1,2,3,4].map((g) => '<div class="group"><em>Grup ' + g + '</em><div class="chip">aynı θ1 θ2 θ3 θ4</div><p>8 kübit · ⟨Z⟩ çıkar</p></div>').join("") + "</div>",
+        cap: "Geri çekilince dört grup görünür. Her biri kendi iki haritasını aynı devreyle işler. Devreler paralel durur. Eğitilen açı ortaktır. Bu yüzden harita sayısı artsa da yeni bir açı seti açılmaz. QuanNN’de her pencere ayrı deney ister. Burada aynı açı, grupların hepsine yeter."
+      },
+      {
+        title: "İki filtre olursa karıştırma kalkar",
+        html: '<div class="cols"><div class="group"><em>Qu-Net 8(1)</em><p>8 harita, 4 grup, grup başına 8 kübit. Karıştırma var. 4 açı.</p></div><div class="group"><em>Qu-Net 4(2)</em><p>Grup yok. Her 2×2 harita, 4 sayılık haliyle iki filtreye birden gider. İkinci filtrenin kodlaması RZ’dir ve X tabanındadır. U1 ile U2 yer değiştirir. Onun da 4 açısı vardır. Ölçüm yine Z beklentisidir.</p></div></div>',
+        cap: "Makale iki filtreli halde karıştırmayı kaldırır. 4(2) böyle çalışır. Her 2×2 harita doğrudan iki QuFeX katmanına da verilir. Birinci katman bu sayfadaki RY ve U1-sonra-U2 düzenidir. İkinci katman sayıyı RZ açısı yapar, kodlama X tabanındadır, U1 ile U2’nin yeri değişir. Kübit yine düşmez."
+      }
+    ];
+
+    let index = 0;
+    let timer = null;
+    const playBtn = document.getElementById("play");
+
+    function show(i) {
+      index = Math.max(0, Math.min(steps.length - 1, i));
+      const s = steps[index];
+      document.getElementById("title").textContent = s.title;
+      stage.innerHTML = s.html;
+      document.getElementById("cap").textContent = s.cap;
+      document.getElementById("count").textContent = (index + 1) + " / " + steps.length;
+      [...rail.children].forEach((el, k) => el.classList.toggle("on", k === index));
+      document.getElementById("back").disabled = index === 0;
+      document.getElementById("next").disabled = index === steps.length - 1;
+    }
+    function stop() { if (timer) clearInterval(timer); timer = null; playBtn.textContent = "Oynat"; }
+    function play() {
+      stop();
+      playBtn.textContent = "Duraklat";
+      timer = setInterval(() => {
+        if (index >= steps.length - 1) { stop(); return; }
+        show(index + 1);
+      }, 3200);
+    }
+    playBtn.onclick = () => timer ? stop() : play();
+    document.getElementById("back").onclick = () => { stop(); show(index - 1); };
+    document.getElementById("next").onclick = () => { stop(); show(index + 1); };
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowRight") { stop(); show(index + 1); }
+      if (e.key === "ArrowLeft") { stop(); show(index - 1); }
+    });
+    show(0);
+    play();
+  </script>
+</body>
+</html>
